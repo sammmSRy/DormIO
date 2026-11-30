@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +15,6 @@ class DormDetailPage extends StatefulWidget {
 }
 
 class _DormDetailPageState extends State<DormDetailPage> {
-  final _reservations = ReservationRepository();
   final _messages = MessageRepository();
 
   String? get _uid => FirebaseAuth.instance.currentUser?.uid;
@@ -51,122 +51,18 @@ class _DormDetailPageState extends State<DormDetailPage> {
     final uid = _uid;
     if (uid == null) return;
 
-    DateTime moveIn = DateTime.now().add(const Duration(days: 7));
-    int months = 6;
-    final noteCtrl = TextEditingController();
-    bool submitting = false;
-
-    await showModalBottomSheet<void>(
+    final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Reserve ${widget.dorm.name}',
-                    style: Theme.of(ctx).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.event),
-                    label: Text(
-                      'Move-in: ${moveIn.year}-${moveIn.month.toString().padLeft(2, '0')}-${moveIn.day.toString().padLeft(2, '0')}',
-                    ),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        initialDate: moveIn,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (picked != null) {
-                        setModalState(() => moveIn = picked);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                    initialValue: months,
-                    decoration: const InputDecoration(
-                      labelText: 'Stay duration',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      for (final m in const [1, 3, 6, 12])
-                        DropdownMenuItem(value: m, child: Text('$m month(s)')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setModalState(() => months = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: noteCtrl,
-                    maxLength: 300,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Note to host (optional)',
-                      hintText: 'e.g., Incoming UST student looking for a slot',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            setModalState(() => submitting = true);
-                            try {
-                              await _reservations.createReservation(
-                                dormId: widget.dorm.id,
-                                tenantId: uid,
-                                moveInDate: moveIn,
-                                durationMonths: months,
-                                note: noteCtrl.text,
-                              );
-                              if (!ctx.mounted) return;
-                              Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Reservation request sent!'),
-                                ),
-                              );
-                            } on DbException catch (e) {
-                              if (!ctx.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(e.message)),
-                              );
-                            } finally {
-                              if (ctx.mounted) {
-                                setModalState(() => submitting = false);
-                              }
-                            }
-                          },
-                    child: Text(
-                      submitting ? 'Submitting…' : 'Send Reservation Request',
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _ReserveSheet(dorm: widget.dorm, tenantId: uid),
     );
 
-    noteCtrl.dispose();
+    if (sent == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reservation request sent!')),
+      );
+    }
   }
 
   @override
@@ -198,7 +94,10 @@ class _DormDetailPageState extends State<DormDetailPage> {
             ],
           ),
           const SizedBox(height: 12),
-          Text('${dorm.address}, ${dorm.city}', style: theme.textTheme.titleMedium),
+          Text(
+            '${dorm.address}, ${dorm.city}',
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 6),
           Text('${dorm.availableSlots} of ${dorm.capacity} slots available'),
           if (dorm.description.isNotEmpty) ...[
@@ -245,9 +144,7 @@ class _DormDetailPageState extends State<DormDetailPage> {
                         onPressed:
                             dorm.availableSlots > 0 ? _openReserveSheet : null,
                         child: Text(
-                          dorm.availableSlots > 0
-                              ? 'Reserve Slot'
-                              : 'Full',
+                          dorm.availableSlots > 0 ? 'Reserve Slot' : 'Full',
                         ),
                       ),
                     ),
@@ -255,6 +152,148 @@ class _DormDetailPageState extends State<DormDetailPage> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _ReserveSheet extends StatefulWidget {
+  const _ReserveSheet({required this.dorm, required this.tenantId});
+
+  final Dormitory dorm;
+  final String tenantId;
+
+  @override
+  State<_ReserveSheet> createState() => _ReserveSheetState();
+}
+
+class _ReserveSheetState extends State<_ReserveSheet> {
+  final _reservations = ReservationRepository();
+  final _noteCtrl = TextEditingController();
+
+  DateTime _moveIn = DateTime.now().add(const Duration(days: 7));
+  int _months = 6;
+  bool _submitting = false;
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || _closing) return;
+    setState(() => _submitting = true);
+
+    try {
+      await _reservations.createReservation(
+        dormId: widget.dorm.id,
+        tenantId: widget.tenantId,
+        moveInDate: _moveIn,
+        durationMonths: _months,
+        note: _noteCtrl.text,
+      );
+      if (!mounted) return;
+      _closing = true;
+      FocusScope.of(context).unfocus();
+      Navigator.pop(context, true);
+    } on DbException catch (e) {
+      _showError(e.message);
+    } on FirebaseException catch (e) {
+      _showError('Could not reserve: ${e.message ?? e.code}');
+    } catch (e) {
+      _showError('Unexpected error: $e');
+    } finally {
+      if (mounted && !_closing) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Reserve ${widget.dorm.name}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.event),
+              label: Text(
+                'Move-in: ${_moveIn.year}-${_moveIn.month.toString().padLeft(2, '0')}-${_moveIn.day.toString().padLeft(2, '0')}',
+              ),
+              onPressed: _submitting
+                  ? null
+                  : () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _moveIn,
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _moveIn = picked);
+                      }
+                    },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _months,
+              decoration: const InputDecoration(
+                labelText: 'Stay duration',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final m in const [1, 3, 6, 12])
+                  DropdownMenuItem(value: m, child: Text('$m month(s)')),
+              ],
+              onChanged: _submitting
+                  ? null
+                  : (val) {
+                      if (val != null) setState(() => _months = val);
+                    },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _noteCtrl,
+              enabled: !_submitting,
+              maxLength: 300,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Note to host (optional)',
+                hintText: 'e.g., Incoming UST student looking for a slot',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _submitting ? null : _submit,
+              child: Text(
+                _submitting ? 'Submitting…' : 'Send Reservation Request',
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
