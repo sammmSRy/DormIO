@@ -76,6 +76,55 @@ class _ConversationPageState extends State<ConversationPage> {
     }
   }
 
+  Future<void> _confirmDelete(ChatMessage msg) async {
+    final uid = _uid;
+    if (uid == null || msg.senderId != uid) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: const Text('This message will be permanently removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _messages.deleteMessage(
+        conversationId: widget.conversationId,
+        messageId: msg.id,
+        senderId: uid,
+      );
+    } on DbException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.code == 'permission-denied'
+                ? 'Firestore rules blocked message deletion.'
+                : 'Could not delete message: ${e.message}',
+          ),
+        ),
+      );
+    }
+  }
+
   String _formatClock(DateTime? dt) {
     if (dt == null) return 'Sending…';
     final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
@@ -153,10 +202,12 @@ class _ConversationPageState extends State<ConversationPage> {
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final msg = items[index];
+                    final isMe = msg.senderId == uid;
                     return _MessageBubble(
                       message: msg,
-                      isMe: msg.senderId == uid,
+                      isMe: isMe,
                       timeLabel: _formatClock(msg.createdAt),
+                      onLongPress: isMe ? () => _confirmDelete(msg) : null,
                     );
                   },
                 );
@@ -223,11 +274,13 @@ class _MessageBubble extends StatelessWidget {
     required this.message,
     required this.isMe,
     required this.timeLabel,
+    this.onLongPress,
   });
 
   final ChatMessage message;
   final bool isMe;
   final String timeLabel;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -241,38 +294,41 @@ class _MessageBubble extends StatelessWidget {
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: bubbleColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMe ? 16 : 4),
-            bottomRight: Radius.circular(isMe ? 4 : 16),
+      child: GestureDetector(
+        onLongPress: onLongPress,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.75,
           ),
-        ),
-        child: Column(
-          crossAxisAlignment:
-              isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(
-              message.text,
-              style: theme.textTheme.bodyMedium?.copyWith(color: textColor),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: bubbleColor,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(isMe ? 16 : 4),
+              bottomRight: Radius.circular(isMe ? 4 : 16),
             ),
-            const SizedBox(height: 4),
-            Text(
-              timeLabel,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 10,
-                color: textColor.withValues(alpha: 0.75),
+          ),
+          child: Column(
+            crossAxisAlignment:
+                isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [
+              Text(
+                message.text,
+                style: theme.textTheme.bodyMedium?.copyWith(color: textColor),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                timeLabel,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  color: textColor.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

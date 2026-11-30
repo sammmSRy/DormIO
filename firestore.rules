@@ -183,7 +183,10 @@ service cloud.firestore {
           && incoming().senderId == request.auth.uid
           && isText(incoming().text, 1, 1000)
           && incoming().createdAt == request.time;
-        allow update, delete: if false; // messages are immutable
+        allow update: if false;
+        allow delete: if signedIn()
+          && request.auth.uid in participants()
+          && resource.data.senderId == request.auth.uid;
       }
     }
   }

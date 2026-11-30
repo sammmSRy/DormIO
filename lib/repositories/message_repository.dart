@@ -11,8 +11,7 @@ class MessageRepository {
       : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
-  CollectionReference<Map<String, dynamic>> get _col =>
-      _db.collection(FirestorePaths.conversations);
+  get _col => _db.collection(FirestorePaths.conversations);
 
   /// conversationId('b','a') == conversationId('a','b') == 'a_b'
   static String conversationId(String uidA, String uidB) {
@@ -61,6 +60,40 @@ class MessageRepository {
       'lastMessageAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+  }
+
+  /// Deletes a message sent by [senderId] and updates the inbox preview.
+  Future<void> deleteMessage({
+    required String conversationId,
+    required String messageId,
+    required String senderId,
+  }) async {
+    final convRef = _col.doc(conversationId);
+    final msgRef = convRef.collection(FirestorePaths.messages).doc(messageId);
+
+    final snap = await msgRef.get();
+    if (!snap.exists) return;
+    if (snap.data()?['senderId'] != senderId) {
+      throw DbException('You can only delete your own messages');
+    }
+
+    await msgRef.delete();
+
+    // Update lastMessage so the deleted text does not remain in ChatListPage.
+    final latest = await convRef
+        .collection(FirestorePaths.messages)
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .get();
+
+    if (latest.docs.isEmpty) {
+      await convRef.update({'lastMessage': ''});
+    } else {
+      final text = (latest.docs.first.data()['text'] as String?) ?? '';
+      await convRef.update({
+        'lastMessage': text.length > 120 ? text.substring(0, 120) : text,
+      });
+    }
   }
 
   Stream<List<ChatMessage>> watchMessages(String conversationId,
