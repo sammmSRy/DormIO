@@ -5,6 +5,7 @@ import 'chat/chat_list_page.dart';
 import 'dev/db_smoke_test_page.dart';
 import 'finder/dorm_detail_page.dart';
 import 'finder/dorm_finder_page.dart';
+import 'host/host_dorms_page.dart';
 import 'repositories/repositories.dart';
 import 'reservations/reservations_page.dart';
 import 'roommate/dorm_hub_page.dart';
@@ -270,6 +271,19 @@ class _ProfileTabState extends State<_ProfileTab> {
                 ),
               ),
               const SizedBox(height: 12),
+              if (profile?.isHost == true)
+                ListTile(
+                  leading: const Icon(Icons.apartment_outlined),
+                  title: const Text('Manage My Listings'),
+                  subtitle: const Text(
+                    'Post dorms, pin map locations & manage slots',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const HostDormsPage()),
+                  ),
+                ),
               if (profile != null)
                 ListTile(
                   leading: const Icon(Icons.edit_outlined),
