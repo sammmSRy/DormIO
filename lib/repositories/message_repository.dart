@@ -11,7 +11,7 @@ class MessageRepository {
       : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
-  get _col => _db.collection(FirestorePaths.conversations);
+  late final _col = _db.collection(FirestorePaths.conversations);
 
   /// conversationId('b','a') == conversationId('a','b') == 'a_b'
   static String conversationId(String uidA, String uidB) {
