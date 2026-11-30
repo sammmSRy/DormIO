@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../core/firestore_paths.dart';
+import '../finder/dorm_finder_page.dart'; 
 import '../maps/dorm_map_page.dart';
 import '../repositories/repositories.dart';
 import 'sample_data.dart';
@@ -128,6 +129,13 @@ class _DbSmokeTestPageState extends State<DbSmokeTestPage> {
               ),
               child: const Text('Open dorm map'),
             ),
+            OutlinedButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DormFinderPage()),
+              ),
+  child: const Text('Open dorm finder'),
+),
             const SizedBox(height: 16),
             Expanded(
               child: ListView(
