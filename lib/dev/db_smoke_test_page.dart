@@ -1,10 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../chat/chat_list_page.dart';
 import '../core/firestore_paths.dart';
-import '../finder/dorm_finder_page.dart'; 
+import '../finder/dorm_finder_page.dart';
 import '../maps/dorm_map_page.dart';
 import '../repositories/repositories.dart';
 import 'sample_data.dart';
@@ -47,6 +47,19 @@ class _DbSmokeTestPageState extends State<DbSmokeTestPage> {
     return auth.currentUser ?? (await auth.signInAnonymously()).user!;
   }
 
+  Future<void> _switchAccount() async {
+    setState(() => _busy = true);
+    try {
+      await FirebaseAuth.instance.signOut();
+      final user = await _ensureSignedIn();
+      _add('✔ Switched to Seeker account: ${user.uid}');
+    } catch (e) {
+      _add('✘ Could not switch account: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _run() async {
     setState(() {
       _busy = true;
@@ -87,7 +100,9 @@ class _DbSmokeTestPageState extends State<DbSmokeTestPage> {
       final result = await dorms.search(city: 'Manila', maxPrice: 4000);
       _add('✔ Search (Manila, up to ₱4,000): ${result.items.length} result(s)');
       for (final d in result.items.take(8)) {
-        _add('    • ${d.name} (${d.propertyType}) — ₱${d.pricePerMonth.toStringAsFixed(0)}');
+        _add(
+          '    • ${d.name} (${d.propertyType}) — ₱${d.pricePerMonth.toStringAsFixed(0)}',
+        );
       }
       _add('🎉 Smoke test passed — tap "Open dorm map"');
     } on FirebaseException catch (e) {
@@ -97,7 +112,9 @@ class _DbSmokeTestPageState extends State<DbSmokeTestPage> {
         _add('    Run: firebase deploy --only firestore:indexes');
       }
       if (e.code == 'permission-denied') {
-        _add('  → A security rule blocked this. Run: firebase deploy --only firestore:rules');
+        _add(
+          '  → A security rule blocked this. Run: firebase deploy --only firestore:rules',
+        );
       }
     } on DbException catch (e) {
       _add('✘ ${e.message}');
@@ -119,7 +136,11 @@ class _DbSmokeTestPageState extends State<DbSmokeTestPage> {
           children: [
             FilledButton(
               onPressed: _busy ? null : _run,
-              child: Text(_busy ? 'Running…' : 'Run database smoke test + load sample listings'),
+              child: Text(
+                _busy
+                    ? 'Running…'
+                    : 'Run database smoke test + load sample listings',
+              ),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
@@ -129,13 +150,27 @@ class _DbSmokeTestPageState extends State<DbSmokeTestPage> {
               ),
               child: const Text('Open dorm map'),
             ),
+            const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const DormFinderPage()),
               ),
-  child: const Text('Open dorm finder'),
-),
+              child: const Text('Open dorm finder'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy ? null : _switchAccount,
+              child: const Text('Switch to Seeker account (test chat)'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ChatListPage()),
+              ),
+              child: const Text('Open messages'),
+            ),
             const SizedBox(height: 16),
             Expanded(
               child: ListView(
