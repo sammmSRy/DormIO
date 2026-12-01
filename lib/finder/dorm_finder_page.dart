@@ -8,7 +8,6 @@ import '../repositories/dormitory_repository.dart';
 class DormFinderPage extends StatefulWidget {
   const DormFinderPage({super.key, this.onSelectDorm});
 
-  /// Optional callback when a user taps a listing card (e.g., to open details).
   final ValueChanged<Dormitory>? onSelectDorm;
 
   @override
@@ -27,14 +26,14 @@ class _DormFinderPageState extends State<DormFinderPage> {
   static const double _noLimitValue = 10000;
 
   final _repo = DormitoryRepository();
+  final _searchCtrl = TextEditingController();
 
-  String? _selectedCity; // null = all cities
-  double _sliderPrice = _noLimitValue; // 10,000 = no max price cap
+  String? _selectedCity;
+  double _sliderPrice = _noLimitValue;
   List<Dormitory> _dorms = [];
   bool _loading = true;
   String? _error;
 
-  /// Returns null when the slider is at the top end so search() omits maxPrice.
   double? get _effectiveMaxPrice =>
       _sliderPrice >= _noLimitValue ? null : _sliderPrice;
 
@@ -42,6 +41,12 @@ class _DormFinderPageState extends State<DormFinderPage> {
   void initState() {
     super.initState();
     _fetchDorms();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchDorms() async {
@@ -54,7 +59,8 @@ class _DormFinderPageState extends State<DormFinderPage> {
       final result = await _repo.search(
         city: _selectedCity,
         maxPrice: _effectiveMaxPrice,
-        limit: 50,
+        nameQuery: _searchCtrl.text,
+        limit: 100,
       );
       if (!mounted) return;
       setState(() {
@@ -91,6 +97,7 @@ class _DormFinderPageState extends State<DormFinderPage> {
   }
 
   void _resetFilters() {
+    _searchCtrl.clear();
     setState(() {
       _selectedCity = null;
       _sliderPrice = _noLimitValue;
@@ -109,6 +116,11 @@ class _DormFinderPageState extends State<DormFinderPage> {
       appBar: AppBar(
         title: const Text('Find a Dorm'),
         actions: [
+          IconButton(
+            tooltip: 'Refresh listings',
+            icon: const Icon(Icons.refresh),
+            onPressed: _fetchDorms,
+          ),
           IconButton(
             tooltip: 'View on map',
             icon: const Icon(Icons.map_outlined),
@@ -133,6 +145,32 @@ class _DormFinderPageState extends State<DormFinderPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _fetchDorms(),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Search dorm name or street…',
+                      prefixIcon: const Icon(Icons.search),
+                      isDense: true,
+                      filled: true,
+                      fillColor: theme.colorScheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      suffixIcon: _searchCtrl.text.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _fetchDorms();
+                              },
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -183,7 +221,7 @@ class _DormFinderPageState extends State<DormFinderPage> {
                     value: _sliderPrice,
                     min: _minBudget,
                     max: _noLimitValue,
-                    divisions: 17, // ₱500 increments
+                    divisions: 17,
                     label: budgetLabel,
                     onChanged: (value) => setState(() => _sliderPrice = value),
                     onChangeEnd: (_) => _fetchDorms(),
