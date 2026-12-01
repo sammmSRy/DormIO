@@ -26,16 +26,33 @@ class ConversationPage extends StatefulWidget {
 
 class _ConversationPageState extends State<ConversationPage> {
   final _messages = MessageRepository();
+  final _users = UserRepository();
   final _controller = TextEditingController();
+  final Map<String, Future<AppUser?>> _userCache = {};
+
+  Future<Dormitory?>? _dormFuture;
   bool _sending = false;
 
   String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  bool get _isDormGroup => widget.conversationId.startsWith('dorm_');
+
+  @override
+  void initState() {
+    super.initState();
+    final dormId = widget.dormId;
+    if (dormId != null && dormId.isNotEmpty) {
+      _dormFuture = _fetchDorm(dormId);
+    }
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
+
+  Future<AppUser?> _getSender(String uid) =>
+      _userCache.putIfAbsent(uid, () => _users.getUser(uid));
 
   Future<Dormitory?> _fetchDorm(String dormId) async {
     final doc = await FirebaseFirestore.instance
@@ -144,9 +161,9 @@ class _ConversationPageState extends State<ConversationPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(widget.title),
-            if (widget.dormId != null && widget.dormId!.isNotEmpty)
+            if (_dormFuture != null)
               FutureBuilder<Dormitory?>(
-                future: _fetchDorm(widget.dormId!),
+                future: _dormFuture,
                 builder: (context, snap) {
                   final name = snap.data?.name;
                   if (name == null) return const SizedBox.shrink();
@@ -207,6 +224,9 @@ class _ConversationPageState extends State<ConversationPage> {
                       message: msg,
                       isMe: isMe,
                       timeLabel: _formatClock(msg.createdAt),
+                      senderFuture: (!isMe && _isDormGroup)
+                          ? _getSender(msg.senderId)
+                          : null,
                       onLongPress: isMe ? () => _confirmDelete(msg) : null,
                     );
                   },
@@ -274,12 +294,14 @@ class _MessageBubble extends StatelessWidget {
     required this.message,
     required this.isMe,
     required this.timeLabel,
+    this.senderFuture,
     this.onLongPress,
   });
 
   final ChatMessage message;
   final bool isMe;
   final String timeLabel;
+  final Future<AppUser?>? senderFuture;
   final VoidCallback? onLongPress;
 
   @override
@@ -315,6 +337,25 @@ class _MessageBubble extends StatelessWidget {
             crossAxisAlignment:
                 isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
+              if (senderFuture != null)
+                FutureBuilder<AppUser?>(
+                  future: senderFuture,
+                  builder: (_, snap) {
+                    final rawName = snap.data?.fullName.trim() ?? '';
+                    final senderName =
+                        rawName.isNotEmpty ? rawName : 'Dormmate';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        senderName,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               Text(
                 message.text,
                 style: theme.textTheme.bodyMedium?.copyWith(color: textColor),

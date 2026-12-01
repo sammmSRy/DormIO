@@ -9,6 +9,7 @@ import 'host/host_dorms_page.dart';
 import 'repositories/repositories.dart';
 import 'reservations/reservations_page.dart';
 import 'roommate/dorm_hub_page.dart';
+import 'widgets/dormio_logo.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.initialIndex = 0});
@@ -119,7 +120,16 @@ class _ProfileTabState extends State<_ProfileTab> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DormioLogo(size: 28, borderRadius: 7),
+            SizedBox(width: 10),
+            Text('Profile'),
+          ],
+        ),
+      ),
       body: StreamBuilder<AppUser?>(
         stream: _users.watchUser(authUser.uid),
         builder: (context, snapshot) {

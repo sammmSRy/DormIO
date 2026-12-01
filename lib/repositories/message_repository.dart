@@ -38,6 +38,41 @@ class MessageRepository {
     return id;
   }
 
+  /// Opens or creates the shared dorm-wide group chat (`dorm_<dormId>`).
+  Future<String> getOrCreateDormGroupChat({
+    required String dormId,
+    required List<String> memberIds,
+  }) async {
+    final participants =
+        memberIds.where((id) => id.isNotEmpty).toSet().toList()..sort();
+    if (participants.isEmpty) {
+      throw DbException('No dorm members found for group chat.');
+    }
+
+    final convId = 'dorm_$dormId';
+    final ref = _col.doc(convId);
+    final snap = await ref.get();
+
+    if (!snap.exists) {
+      await ref.set({
+        'participantIds': participants,
+        'dormId': dormId,
+        'isGroup': true,
+        'lastMessage': '',
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      final existing = List<String>.from(snap.data()?['participantIds'] ?? []);
+      if (!participants.every(existing.contains)) {
+        await ref.update({
+          'participantIds': FieldValue.arrayUnion(participants),
+        });
+      }
+    }
+    return convId;
+  }
+
   Future<void> sendMessage({
     required String conversationId,
     required String senderId,

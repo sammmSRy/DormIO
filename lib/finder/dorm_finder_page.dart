@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../maps/dorm_map_page.dart';
 import '../models/dormitory.dart';
 import '../repositories/dormitory_repository.dart';
+import '../widgets/dormio_logo.dart';
 
 class DormFinderPage extends StatefulWidget {
   const DormFinderPage({super.key, this.onSelectDorm});
@@ -114,7 +115,14 @@ class _DormFinderPageState extends State<DormFinderPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Find a Dorm'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DormioLogo(size: 28, borderRadius: 7),
+            SizedBox(width: 10),
+            Text('Find a Dorm'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Refresh listings',

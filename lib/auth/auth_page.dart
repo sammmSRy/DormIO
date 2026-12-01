@@ -1,3 +1,4 @@
+import '../widgets/dormio_logo.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -174,12 +175,10 @@ class _AuthPageState extends State<AuthPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // ---------- Brand Header ----------
-                    Icon(
-                      Icons.home_work_rounded,
-                      size: 48,
-                      color: theme.colorScheme.primary,
+                    const Center(
+                      child: DormioLogo(size: 76, borderRadius: 18),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       'DormIO',
                       textAlign: TextAlign.center,

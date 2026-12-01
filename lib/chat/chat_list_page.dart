@@ -8,6 +8,7 @@ import '../models/dormitory.dart';
 import '../models/message.dart';
 import '../repositories/message_repository.dart';
 import '../repositories/repositories.dart';
+import '../widgets/dormio_logo.dart';
 import 'conversation_page.dart';
 
 class ChatListPage extends StatefulWidget {
@@ -70,7 +71,16 @@ class _ChatListPageState extends State<ChatListPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages')),
+      appBar: AppBar(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DormioLogo(size: 28, borderRadius: 7),
+            SizedBox(width: 10),
+            Text('Messages'),
+          ],
+        ),
+      ),
       floatingActionButton: widget.onStartNewChat == null
           ? null
           : FloatingActionButton(
@@ -137,6 +147,78 @@ class _ChatListPageState extends State<ChatListPage> {
             separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
             itemBuilder: (context, index) {
               final conv = conversations[index];
+              final isDormGroup = conv.id.startsWith('dorm_');
+
+              if (isDormGroup &&
+                  conv.dormId != null &&
+                  conv.dormId!.isNotEmpty) {
+                return FutureBuilder<Dormitory?>(
+                  future: _getDorm(conv.dormId!),
+                  builder: (context, dormSnap) {
+                    final dormName = dormSnap.data?.name ?? 'Dorm Group Chat';
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            Theme.of(context).colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.groups_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              dormName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatTime(conv.lastMessageAt),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Dorm Group · ${conv.participantIds.length} members',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                          Text(
+                            conv.lastMessage.isEmpty
+                                ? 'Say hello to your dormmates…'
+                                : conv.lastMessage,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ConversationPage(
+                            conversationId: conv.id,
+                            title: '$dormName (Group)',
+                            dormId: conv.dormId,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              }
+
               final otherIds =
                   conv.participantIds.where((id) => id != uid).toList();
               final otherUid = otherIds.isNotEmpty ? otherIds.first : uid;

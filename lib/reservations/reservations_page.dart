@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../repositories/repositories.dart';
+import '../widgets/dormio_logo.dart';
 
 class ReservationsPage extends StatefulWidget {
   const ReservationsPage({super.key});
@@ -44,7 +45,14 @@ class _ReservationsPageState extends State<ReservationsPage> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Reservations'),
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DormioLogo(size: 28, borderRadius: 7),
+              SizedBox(width: 10),
+              Text('Reservations'),
+            ],
+          ),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'My Bookings'),

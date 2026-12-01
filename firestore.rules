@@ -14,7 +14,7 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/dormitories/$(dormId)).data;
     }
     function isHostOf(dormId) { return signedIn() && dormData(dormId).ownerId == request.auth.uid; }
-    function isResidentOf(dormId) { return signedIn() && request.auth.uid in dormData(dormId).residentIds; }
+    function isResidentOf(dormId) { return signedIn() && ('residentIds' in dormData(dormId)) && request.auth.uid in dormData(dormId).residentIds; }
     function isMemberOf(dormId) { return isHostOf(dormId) || isResidentOf(dormId); }
     function roleOf(uid) { return get(/databases/$(database)/documents/users/$(uid)).data.role; }
 
@@ -161,16 +161,59 @@ service cloud.firestore {
 
     // ================= messaging =================
     match /conversations/{conversationId} {
-      allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.participantIds);
-      allow create: if signedIn()
-        && incoming().keys().hasOnly(['participantIds','dormId','lastMessage','lastMessageAt','createdAt'])
-        && incoming().participantIds is list
-        && incoming().participantIds.size() == 2
-        && request.auth.uid in incoming().participantIds
-        && incoming().participantIds[0] != incoming().participantIds[1];
-      allow update: if signedIn()
-        && request.auth.uid in resource.data.participantIds
-        && onlyChanges(['lastMessage', 'lastMessageAt']);
+      allow get: if signedIn() && (
+        resource == null ||
+        request.auth.uid in resource.data.participantIds ||
+        (resource.data.dormId is string &&
+          conversationId == 'dorm_' + resource.data.dormId &&
+          isMemberOf(resource.data.dormId))
+      );
+      allow list: if signedIn() && request.auth.uid in resource.data.participantIds;
+
+      allow create: if signedIn() && (
+        // 1-on-1 direct chat
+        (
+          incoming().keys().hasOnly(['participantIds','dormId','lastMessage','lastMessageAt','createdAt'])
+          && incoming().participantIds is list
+          && incoming().participantIds.size() == 2
+          && request.auth.uid in incoming().participantIds
+          && incoming().participantIds[0] != incoming().participantIds[1]
+        )
+        ||
+        // Dorm-wide group chat (dorm_<dormId>)
+        (
+          incoming().dormId is string
+          && conversationId == 'dorm_' + incoming().dormId
+          && isMemberOf(incoming().dormId)
+          && incoming().keys().hasOnly(['participantIds','dormId','isGroup','lastMessage','lastMessageAt','createdAt'])
+          && incoming().isGroup == true
+          && incoming().participantIds is list
+          && incoming().participantIds.size() >= 1
+          && incoming().participantIds.size() <= 51
+          && request.auth.uid in incoming().participantIds
+        )
+      );
+
+      allow update: if signedIn() && (
+        // Updating inbox preview when sending or deleting a message
+        (
+          request.auth.uid in resource.data.participantIds
+          && onlyChanges(['lastMessage', 'lastMessageAt'])
+        )
+        ||
+        // Syncing dorm members into participantIds on a dorm group chat
+        (
+          resource.data.dormId is string
+          && conversationId == 'dorm_' + resource.data.dormId
+          && isMemberOf(resource.data.dormId)
+          && onlyChanges(['participantIds'])
+          && incoming().participantIds is list
+          && incoming().participantIds.size() >= 1
+          && incoming().participantIds.size() <= 51
+          && request.auth.uid in incoming().participantIds
+        )
+      );
+
       allow delete: if false;
 
       match /messages/{messageId} {
