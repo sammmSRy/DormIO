@@ -32,155 +32,23 @@ class _ExpensesPageState extends State<ExpensesPage> {
     final uid = _uid;
     if (uid == null) return;
 
-    final members = _memberIds;
-    final titleCtrl = TextEditingController();
-    final amountCtrl = TextEditingController();
-    final selectedMembers = <String>{...members};
-    bool saving = false;
-
-    await showModalBottomSheet<void>(
+    final added = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final parsedAmount = double.tryParse(
-                  amountCtrl.text.replaceAll(',', '').trim(),
-                ) ??
-                0;
-            final perPerson = selectedMembers.isEmpty
-                ? 0.0
-                : parsedAmount / selectedMembers.length;
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Add Shared Expense',
-                      style: Theme.of(ctx).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: titleCtrl,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Expense description',
-                        hintText: 'e.g., Meralco Bill, Drinking Water, Wi-Fi',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: amountCtrl,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      onChanged: (_) => setModalState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Total amount (₱)',
-                        prefixText: '₱ ',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Split equally among (${selectedMembers.length} selected · ₱${perPerson.toStringAsFixed(2)} each):',
-                      style: Theme.of(ctx).textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final memberUid in members)
-                          FilterChip(
-                            selected: selectedMembers.contains(memberUid),
-                            label: FutureBuilder<AppUser?>(
-                              future: _getUser(memberUid),
-                              builder: (_, snap) {
-                                final name =
-                                    snap.data?.fullName.isNotEmpty == true
-                                        ? snap.data!.fullName
-                                        : (memberUid == uid
-                                            ? 'Me'
-                                            : 'Resident (${memberUid.substring(0, 5)})');
-                                return Text(
-                                  memberUid == uid ? '$name (You)' : name,
-                                );
-                              },
-                            ),
-                            onSelected: (checked) {
-                              setModalState(() {
-                                if (checked) {
-                                  selectedMembers.add(memberUid);
-                                } else {
-                                  selectedMembers.remove(memberUid);
-                                }
-                              });
-                            },
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: saving
-                          ? null
-                          : () async {
-                              final amount = double.tryParse(
-                                    amountCtrl.text.replaceAll(',', '').trim(),
-                                  ) ??
-                                  0;
-                              setModalState(() => saving = true);
-                              try {
-                                await _expenses.addExpense(
-                                  dormId: widget.dorm.id,
-                                  paidBy: uid,
-                                  title: titleCtrl.text,
-                                  amount: amount,
-                                  splitAmong: selectedMembers.toList(),
-                                );
-                                if (ctx.mounted) Navigator.pop(ctx);
-                              } on DbException catch (e) {
-                                if (!ctx.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(e.message)),
-                                );
-                              } on FirebaseException catch (e) {
-                                if (!ctx.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Could not add expense: ${e.message ?? e.code}',
-                                    ),
-                                  ),
-                                );
-                              } finally {
-                                if (ctx.mounted) {
-                                  setModalState(() => saving = false);
-                                }
-                              }
-                            },
-                      child: Text(saving ? 'Saving…' : 'Save Expense'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _AddExpenseSheet(
+        dormId: widget.dorm.id,
+        payerUid: uid,
+        memberIds: _memberIds,
+        getUser: _getUser,
+      ),
     );
 
-    titleCtrl.dispose();
-    amountCtrl.dispose();
+    if (added == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Expense added!')),
+      );
+    }
   }
 
   Future<void> _settleShare(Expense expense) async {
@@ -307,6 +175,187 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 }
 
+class _AddExpenseSheet extends StatefulWidget {
+  const _AddExpenseSheet({
+    required this.dormId,
+    required this.payerUid,
+    required this.memberIds,
+    required this.getUser,
+  });
+
+  final String dormId;
+  final String payerUid;
+  final List<String> memberIds;
+  final Future<AppUser?> Function(String uid) getUser;
+
+  @override
+  State<_AddExpenseSheet> createState() => _AddExpenseSheetState();
+}
+
+class _AddExpenseSheetState extends State<_AddExpenseSheet> {
+  final _expenses = ExpenseRepository();
+  final _titleCtrl = TextEditingController();
+  final _amountCtrl = TextEditingController();
+
+  late final Set<String> _selectedMembers;
+  bool _saving = false;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMembers = {...widget.memberIds};
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _closing) return;
+
+    final amount = double.tryParse(
+          _amountCtrl.text.replaceAll(',', '').trim(),
+        ) ??
+        0;
+    setState(() => _saving = true);
+
+    try {
+      await _expenses.addExpense(
+        dormId: widget.dormId,
+        paidBy: widget.payerUid,
+        title: _titleCtrl.text,
+        amount: amount,
+        splitAmong: _selectedMembers.toList(),
+      );
+      if (!mounted) return;
+      _closing = true;
+      FocusScope.of(context).unfocus();
+      Navigator.pop(context, true);
+    } on DbException catch (e) {
+      _showError(e.message);
+    } on FirebaseException catch (e) {
+      _showError('Could not add expense: ${e.message ?? e.code}');
+    } catch (e) {
+      _showError('Unexpected error: $e');
+    } finally {
+      if (mounted && !_closing) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parsedAmount = double.tryParse(
+          _amountCtrl.text.replaceAll(',', '').trim(),
+        ) ??
+        0;
+    final perPerson = _selectedMembers.isEmpty
+        ? 0.0
+        : parsedAmount / _selectedMembers.length;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Add Shared Expense',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _titleCtrl,
+              enabled: !_saving,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Expense description',
+                hintText: 'e.g., Meralco Bill, Drinking Water, Wi-Fi',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountCtrl,
+              enabled: !_saving,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Total amount (₱)',
+                prefixText: '₱ ',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Split equally among (${_selectedMembers.length} selected · ₱${perPerson.toStringAsFixed(2)} each):',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final memberUid in widget.memberIds)
+                  FilterChip(
+                    selected: _selectedMembers.contains(memberUid),
+                    label: FutureBuilder<AppUser?>(
+                      future: widget.getUser(memberUid),
+                      builder: (_, snap) {
+                        final name = snap.data?.fullName.isNotEmpty == true
+                            ? snap.data!.fullName
+                            : (memberUid == widget.payerUid
+                                ? 'Me'
+                                : 'Resident (${memberUid.substring(0, 5)})');
+                        return Text(
+                          memberUid == widget.payerUid ? '$name (You)' : name,
+                        );
+                      },
+                    ),
+                    onSelected: _saving
+                        ? null
+                        : (checked) {
+                            setState(() {
+                              if (checked) {
+                                _selectedMembers.add(memberUid);
+                              } else {
+                                _selectedMembers.remove(memberUid);
+                              }
+                            });
+                          },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _submit,
+              child: Text(_saving ? 'Saving…' : 'Save Expense'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ExpenseCard extends StatelessWidget {
   const _ExpenseCard({
     required this.expense,
@@ -325,8 +374,7 @@ class _ExpenseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final myShare =
-        currentUid == null ? null : expense.shares[currentUid!];
+    final myShare = currentUid == null ? null : expense.shares[currentUid!];
     final iOweShare = currentUid != null &&
         myShare != null &&
         expense.paidBy != currentUid &&

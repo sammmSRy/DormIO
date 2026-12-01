@@ -51,140 +51,24 @@ class _ChoresPageState extends State<ChoresPage> {
     final uid = _uid;
     if (uid == null) return;
 
-    final members = _memberIds;
-    final titleCtrl = TextEditingController();
-    String selectedAssignee =
-        members.contains(uid) ? uid : (members.isNotEmpty ? members.first : uid);
-    DateTime dueDate = DateTime.now().add(const Duration(days: 1));
-    bool saving = false;
-
-    await showModalBottomSheet<void>(
+    final added = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Assign a Chore',
-                    style: Theme.of(ctx).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: titleCtrl,
-                    maxLength: 80,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Chore title',
-                      hintText: 'e.g., Clean kitchen sink & take out trash',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedAssignee,
-                    decoration: const InputDecoration(
-                      labelText: 'Assign to',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: [
-                      for (final memberUid in members)
-                        DropdownMenuItem(
-                          value: memberUid,
-                          child: FutureBuilder<AppUser?>(
-                            future: _getUser(memberUid),
-                            builder: (_, snap) {
-                              final name = snap.data?.fullName.isNotEmpty == true
-                                  ? snap.data!.fullName
-                                  : (memberUid == uid
-                                      ? 'Me'
-                                      : 'Resident (${memberUid.substring(0, 5)})');
-                              return Text(
-                                memberUid == uid ? '$name (You)' : name,
-                              );
-                            },
-                          ),
-                        ),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setModalState(() => selectedAssignee = val);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: Text('Due: ${_formatDate(dueDate)}'),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        initialDate: dueDate,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (picked != null) {
-                        setModalState(() => dueDate = picked);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            setModalState(() => saving = true);
-                            try {
-                              await _chores.addChore(
-                                dormId: widget.dorm.id,
-                                title: titleCtrl.text,
-                                assignedTo: selectedAssignee,
-                                createdBy: uid,
-                                dueDate: dueDate,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            } on DbException catch (e) {
-                              if (!ctx.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(e.message)),
-                              );
-                            } on FirebaseException catch (e) {
-                              if (!ctx.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Could not add chore: ${e.message ?? e.code}',
-                                  ),
-                                ),
-                              );
-                            } finally {
-                              if (ctx.mounted) {
-                                setModalState(() => saving = false);
-                              }
-                            }
-                          },
-                    child: Text(saving ? 'Saving…' : 'Add Chore'),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _AddChoreSheet(
+        dormId: widget.dorm.id,
+        creatorUid: uid,
+        memberIds: _memberIds,
+        getUser: _getUser,
+        formatDate: _formatDate,
+      ),
     );
 
-    titleCtrl.dispose();
+    if (added == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chore added!')),
+      );
+    }
   }
 
   Future<void> _toggleDone(Chore chore, bool? value) async {
@@ -270,7 +154,9 @@ class _ChoresPageState extends State<ChoresPage> {
 
                 if (items.isEmpty) {
                   return const Center(
-                    child: Text('No chores here yet. Tap "Add Chore" to create one.'),
+                    child: Text(
+                      'No chores here yet. Tap "Add Chore" to create one.',
+                    ),
                   );
                 }
 
@@ -327,6 +213,181 @@ class _ChoresPageState extends State<ChoresPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AddChoreSheet extends StatefulWidget {
+  const _AddChoreSheet({
+    required this.dormId,
+    required this.creatorUid,
+    required this.memberIds,
+    required this.getUser,
+    required this.formatDate,
+  });
+
+  final String dormId;
+  final String creatorUid;
+  final List<String> memberIds;
+  final Future<AppUser?> Function(String uid) getUser;
+  final String Function(DateTime? dt) formatDate;
+
+  @override
+  State<_AddChoreSheet> createState() => _AddChoreSheetState();
+}
+
+class _AddChoreSheetState extends State<_AddChoreSheet> {
+  final _chores = ChoreRepository();
+  final _titleCtrl = TextEditingController();
+
+  late String _selectedAssignee;
+  DateTime _dueDate = DateTime.now().add(const Duration(days: 1));
+  bool _saving = false;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final members = widget.memberIds;
+    _selectedAssignee = members.contains(widget.creatorUid)
+        ? widget.creatorUid
+        : (members.isNotEmpty ? members.first : widget.creatorUid);
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _closing) return;
+    setState(() => _saving = true);
+
+    try {
+      await _chores.addChore(
+        dormId: widget.dormId,
+        title: _titleCtrl.text,
+        assignedTo: _selectedAssignee,
+        createdBy: widget.creatorUid,
+        dueDate: _dueDate,
+      );
+      if (!mounted) return;
+      _closing = true;
+      FocusScope.of(context).unfocus();
+      Navigator.pop(context, true);
+    } on DbException catch (e) {
+      _showError(e.message);
+    } on FirebaseException catch (e) {
+      _showError('Could not add chore: ${e.message ?? e.code}');
+    } catch (e) {
+      _showError('Unexpected error: $e');
+    } finally {
+      if (mounted && !_closing) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Assign a Chore',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _titleCtrl,
+              enabled: !_saving,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Chore title',
+                hintText: 'e.g., Clean kitchen sink & take out trash',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedAssignee,
+              decoration: const InputDecoration(
+                labelText: 'Assign to',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final memberUid in widget.memberIds)
+                  DropdownMenuItem(
+                    value: memberUid,
+                    child: FutureBuilder<AppUser?>(
+                      future: widget.getUser(memberUid),
+                      builder: (_, snap) {
+                        final name = snap.data?.fullName.isNotEmpty == true
+                            ? snap.data!.fullName
+                            : (memberUid == widget.creatorUid
+                                ? 'Me'
+                                : 'Resident (${memberUid.substring(0, 5)})');
+                        return Text(
+                          memberUid == widget.creatorUid
+                              ? '$name (You)'
+                              : name,
+                        );
+                      },
+                    ),
+                  ),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (val) {
+                      if (val != null) {
+                        setState(() => _selectedAssignee = val);
+                      }
+                    },
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text('Due: ${widget.formatDate(_dueDate)}'),
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _dueDate,
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _dueDate = picked);
+                      }
+                    },
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _submit,
+              child: Text(_saving ? 'Saving…' : 'Add Chore'),
+            ),
+          ],
+        ),
       ),
     );
   }
