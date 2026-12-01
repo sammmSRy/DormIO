@@ -73,7 +73,7 @@ class DefaultFirebaseOptions {
   );
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyD6Not82CJjrNlOIK_MCAtS70O9Bc-s15A',
-    appId: '1:942818846760:android:3427ea1f7aeff25dc8ed1d',
+    appId: '1:942818846760:android:0effc06cdcb6bf9fc8ed1d',
     messagingSenderId: '942818846760',
     projectId: 'dormio-a123',
     storageBucket: 'dormio-a123.firebasestorage.app',

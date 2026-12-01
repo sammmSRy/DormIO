@@ -6,7 +6,7 @@ import 'package:latlong2/latlong.dart';
 /// Returns the chosen LatLng (or null if they go back without saving).
 ///
 /// Use it on the "List a dorm" form (Member 1):
-///   final LatLng? spot = await Navigator.push<LatLng>(context,
+///   Returns a `Future<LatLng?>` when the user confirms a pin.
 ///       MaterialPageRoute(builder: (_) => const LocationPickerPage()));
 ///   if (spot != null) {
 ///     // pass spot.latitude and spot.longitude into Dormitory(...)

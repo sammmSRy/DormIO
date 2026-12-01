@@ -19,7 +19,7 @@ class DormioLogo extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (context, _, __) => Icon(
+        errorBuilder: (context, _, _) => Icon(
           Icons.home_work_rounded,
           size: size * 0.75,
           color: Theme.of(context).colorScheme.primary,

@@ -4,9 +4,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../chat/conversation_page.dart';
-import '../models/dormitory.dart';
-import '../repositories/dormitory_repository.dart';
-import '../repositories/message_repository.dart';
 import '../repositories/repositories.dart';
 
 /// Free map (OpenStreetMap) - NO API key, NO billing.
@@ -42,7 +39,7 @@ class _DormMapPageState extends State<DormMapPage> {
       final result = await _repo.search(
         city: widget.city,
         maxPrice: widget.maxPrice,
-        limit: 50,
+        limit: 100,
       );
       if (!mounted) return;
       setState(() {
@@ -76,7 +73,7 @@ class _DormMapPageState extends State<DormMapPage> {
             options: MapOptions(
               initialCenter: _manila,
               initialZoom: 12,
-              onTap: (_, __) => setState(() => _selected = null),
+              onTap: (_, _) => setState(() => _selected = null),
             ),
             children: [
               TileLayer(

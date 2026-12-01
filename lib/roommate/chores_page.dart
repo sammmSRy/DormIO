@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -100,6 +99,7 @@ class _ChoresPageState extends State<ChoresPage> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'chores_add_fab',
         onPressed: _openAddChoreSheet,
         icon: const Icon(Icons.add_task),
         label: const Text('Add Chore'),
@@ -163,7 +163,7 @@ class _ChoresPageState extends State<ChoresPage> {
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
                   itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final chore = items[index];
                     final overdue = _isOverdue(chore);

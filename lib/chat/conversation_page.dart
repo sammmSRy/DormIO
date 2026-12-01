@@ -3,9 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/firestore_paths.dart';
-import '../models/dormitory.dart';
-import '../models/message.dart';
-import '../repositories/message_repository.dart';
 import '../repositories/repositories.dart';
 
 class ConversationPage extends StatefulWidget {

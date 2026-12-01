@@ -23,7 +23,8 @@ void main() {
     test('no symbol', () => expect(Validators.password('abcdefg1'), isNotNull));
     test('valid', () => expect(Validators.password('abcdef1!'), isNull));
     test('strength bar', () {
-      expect(Validators.passwordStrength('abc'), 1);
+      expect(Validators.passwordStrength('abc'), 0);
+      expect(Validators.passwordStrength('abcdefgh'), 1);
       expect(Validators.passwordStrength('Abcdef1!'), 4);
     });
   });

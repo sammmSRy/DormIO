@@ -3,10 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/firestore_paths.dart';
-import '../models/app_user.dart';
-import '../models/dormitory.dart';
-import '../models/message.dart';
-import '../repositories/message_repository.dart';
 import '../repositories/repositories.dart';
 import '../widgets/dormio_logo.dart';
 import 'conversation_page.dart';
@@ -84,6 +80,7 @@ class _ChatListPageState extends State<ChatListPage> {
       floatingActionButton: widget.onStartNewChat == null
           ? null
           : FloatingActionButton(
+              heroTag: 'chat_list_new_fab',
               onPressed: widget.onStartNewChat,
               tooltip: 'New message',
               child: const Icon(Icons.edit_outlined),
@@ -144,7 +141,7 @@ class _ChatListPageState extends State<ChatListPage> {
 
           return ListView.separated(
             itemCount: conversations.length,
-            separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
+            separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
             itemBuilder: (context, index) {
               final conv = conversations[index];
               final isDormGroup = conv.id.startsWith('dorm_');

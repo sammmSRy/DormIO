@@ -193,7 +193,7 @@ class _HostDormsPageState extends State<HostDormsPage> {
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
             itemCount: dorms.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final dorm = dorms[index];
               return _HostDormCard(

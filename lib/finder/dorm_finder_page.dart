@@ -137,6 +137,7 @@ class _DormFinderPageState extends State<DormFinderPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'dorm_finder_map_fab',
         onPressed: _openMap,
         icon: const Icon(Icons.map),
         label: Text(
@@ -297,7 +298,7 @@ class _DormFinderPageState extends State<DormFinderPage> {
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
         itemCount: _dorms.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final dorm = _dorms[index];
           return _DormCard(

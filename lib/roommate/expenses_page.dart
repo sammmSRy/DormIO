@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -71,6 +70,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'expenses_add_fab',
         onPressed: _openAddExpenseSheet,
         icon: const Icon(Icons.receipt_long),
         label: const Text('Add Expense'),
