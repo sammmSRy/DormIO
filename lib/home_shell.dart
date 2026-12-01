@@ -93,94 +93,18 @@ class _ProfileTabState extends State<_ProfileTab> {
     final uid = _authUser?.uid;
     if (uid == null) return;
 
-    final formKey = GlobalKey<FormState>();
-    final nameCtrl = TextEditingController(text: current?.fullName ?? '');
-    final phoneCtrl = TextEditingController(text: current?.phone ?? '');
-    bool saving = false;
-
-    await showModalBottomSheet<void>(
+    final updated = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Edit Profile',
-                      style: Theme.of(ctx).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: nameCtrl,
-                      validator: Validators.fullName,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Full name',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: phoneCtrl,
-                      validator: Validators.phone,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Phone number',
-                        hintText: '+639171234567',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: saving
-                          ? null
-                          : () async {
-                              if (!formKey.currentState!.validate()) return;
-                              setModalState(() => saving = true);
-                              try {
-                                await _users.updateProfile(
-                                  uid,
-                                  fullName: nameCtrl.text,
-                                  phone: phoneCtrl.text,
-                                );
-                                if (ctx.mounted) Navigator.pop(ctx);
-                              } on DbException catch (e) {
-                                if (!ctx.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(e.message)),
-                                );
-                              } finally {
-                                if (ctx.mounted) {
-                                  setModalState(() => saving = false);
-                                }
-                              }
-                            },
-                      child: Text(saving ? 'Saving…' : 'Save Changes'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _EditProfileSheet(uid: uid, current: current),
     );
 
-    nameCtrl.dispose();
-    phoneCtrl.dispose();
+    if (updated == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated!')),
+      );
+    }
   }
 
   @override
@@ -313,6 +237,131 @@ class _ProfileTabState extends State<_ProfileTab> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({required this.uid, this.current});
+
+  final String uid;
+  final AppUser? current;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  final _users = UserRepository();
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _phoneCtrl;
+
+  bool _saving = false;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.current?.fullName ?? '');
+    _phoneCtrl = TextEditingController(text: widget.current?.phone ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_saving || _closing || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+
+    try {
+      final cleanName = _nameCtrl.text.trim();
+      await _users.updateProfile(
+        widget.uid,
+        fullName: cleanName,
+        phone: _phoneCtrl.text,
+      );
+      await FirebaseAuth.instance.currentUser?.updateDisplayName(cleanName);
+      if (!mounted) return;
+      _closing = true;
+      FocusScope.of(context).unfocus();
+      Navigator.pop(context, true);
+    } on DbException catch (e) {
+      _showError(e.message);
+    } on FirebaseException catch (e) {
+      _showError('Could not update profile: ${e.message ?? e.code}');
+    } catch (e) {
+      _showError('Unexpected error: $e');
+    } finally {
+      if (mounted && !_closing) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Edit Profile',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _nameCtrl,
+                enabled: !_saving,
+                validator: Validators.fullName,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Full name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _phoneCtrl,
+                enabled: !_saving,
+                validator: Validators.phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone number',
+                  hintText: '+639171234567',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _saving ? null : _submit,
+                child: Text(_saving ? 'Saving…' : 'Save Changes'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
