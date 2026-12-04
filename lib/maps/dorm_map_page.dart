@@ -8,7 +8,7 @@ import '../repositories/dormitory_repository.dart';
 /// Free map (OpenStreetMap) - NO API key, NO billing.
 /// Shows every dormitory that has a location as a pin.
 /// Tap a pin to see the name, price and free slots.
-///
+/// test commit 
 /// Member 1 can open it from the Dormitory Finder screen:
 ///   Navigator.push(context, MaterialPageRoute(
 ///       builder: (_) => const DormMapPage(city: 'Manila', maxPrice: 8000)));
