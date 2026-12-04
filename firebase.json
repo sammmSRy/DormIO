@@ -4,8 +4,50 @@
     "indexes": "firestore.indexes.json"
   },
   "emulators": {
-    "auth": { "port": 9099 },
-    "firestore": { "port": 8080 },
-    "ui": { "enabled": true }
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "dormio-a123",
+          "appId": "1:942818846760:android:0effc06cdcb6bf9fc8ed1d",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "dormio-a123",
+          "configurations": {
+            "android": "1:942818846760:android:0effc06cdcb6bf9fc8ed1d",
+            "ios": "1:942818846760:ios:aaaf527ee93abe34c8ed1d",
+            "web": "1:942818846760:web:ab5d10495146b2b4c8ed1d",
+            "windows": "1:942818846760:web:dbaed4749029593ac8ed1d"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
   }
 }

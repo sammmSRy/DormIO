@@ -1,17 +1,14 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../models/dormitory.dart';
-import '../repositories/dormitory_repository.dart';
+import '../chat/conversation_page.dart';
+import '../repositories/repositories.dart';
 
 /// Free map (OpenStreetMap) - NO API key, NO billing.
 /// Shows every dormitory that has a location as a pin.
 /// Tap a pin to see the name, price and free slots.
-/// test commit 
-/// Member 1 can open it from the Dormitory Finder screen:
-///   Navigator.push(context, MaterialPageRoute(
-///       builder: (_) => const DormMapPage(city: 'Manila', maxPrice: 8000)));
 class DormMapPage extends StatefulWidget {
   const DormMapPage({super.key, this.city, this.maxPrice});
 
@@ -42,7 +39,7 @@ class _DormMapPageState extends State<DormMapPage> {
       final result = await _repo.search(
         city: widget.city,
         maxPrice: widget.maxPrice,
-        limit: 50,
+        limit: 100,
       );
       if (!mounted) return;
       setState(() {
@@ -76,12 +73,12 @@ class _DormMapPageState extends State<DormMapPage> {
             options: MapOptions(
               initialCenter: _manila,
               initialZoom: 12,
-              onTap: (_, __) => setState(() => _selected = null),
+              onTap: (_, _) => setState(() => _selected = null),
             ),
             children: [
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.example.dormio',
+                userAgentPackageName: 'com.dormio.app',
               ),
               MarkerLayer(
                 markers: [
@@ -163,6 +160,37 @@ class _DormMapPageState extends State<DormMapPage> {
                     '${_selected!.availableSlots} slot(s) left',
                   ),
                   isThreeLine: true,
+                  trailing: IconButton(
+                    icon: const Icon(Icons.chat_outlined),
+                    tooltip: 'Message host',
+                    onPressed: () async {
+                      try {
+                        final myUid = FirebaseAuth.instance.currentUser!.uid;
+                        final convId = await MessageRepository()
+                            .getOrCreateConversation(
+                          myUid,
+                          _selected!.ownerId,
+                          dormId: _selected!.id,
+                        );
+                        if (!context.mounted) return;
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ConversationPage(
+                              conversationId: convId,
+                              title: _selected!.name,
+                              dormId: _selected!.id,
+                            ),
+                          ),
+                        );
+                      } on DbException catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(e.message)),
+                        );
+                      }
+                    },
+                  ),
                 ),
               ),
             ),

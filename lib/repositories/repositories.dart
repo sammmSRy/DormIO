@@ -1,5 +1,6 @@
 /// One import for everything the other members need:
 ///   import 'package:dormio/repositories/repositories.dart';
+library;
 export '../core/db_exception.dart';
 export '../core/validators.dart';
 export '../models/app_user.dart';

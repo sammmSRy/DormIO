@@ -21,10 +21,7 @@ class DefaultFirebaseOptions {
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for android - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return android;
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
@@ -47,31 +44,38 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDpmKo25ZNNLK8QZUmeCe1TET64TMfIxeU',
-    appId: '1:305646458713:web:c9f2dbcd1ddaca7a371e48',
-    messagingSenderId: '305646458713',
-    projectId: 'dormio-b5787',
-    authDomain: 'dormio-b5787.firebaseapp.com',
-    storageBucket: 'dormio-b5787.firebasestorage.app',
-    measurementId: 'G-Z1N9EX3PG8',
+    apiKey: 'AIzaSyB6RniOh5Az2kAvHTVy6hArZOYwM2em9sM',
+    appId: '1:942818846760:web:ab5d10495146b2b4c8ed1d',
+    messagingSenderId: '942818846760',
+    projectId: 'dormio-a123',
+    authDomain: 'dormio-a123.firebaseapp.com',
+    storageBucket: 'dormio-a123.firebasestorage.app',
+    measurementId: 'G-EFNHF67B24',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDndwNBDprh-V0qAFxB8Il7HsveQ8NTsEQ',
-    appId: '1:305646458713:ios:ae323d5d71b5ff20371e48',
-    messagingSenderId: '305646458713',
-    projectId: 'dormio-b5787',
-    storageBucket: 'dormio-b5787.firebasestorage.app',
+    apiKey: 'AIzaSyA3gY4eNyLEqNpiylIj8Bni0nKLLDc7hVs',
+    appId: '1:942818846760:ios:aaaf527ee93abe34c8ed1d',
+    messagingSenderId: '942818846760',
+    projectId: 'dormio-a123',
+    storageBucket: 'dormio-a123.firebasestorage.app',
     iosBundleId: 'com.example.dormio',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyDpmKo25ZNNLK8QZUmeCe1TET64TMfIxeU',
-    appId: '1:305646458713:web:07c840071b22b11e371e48',
-    messagingSenderId: '305646458713',
-    projectId: 'dormio-b5787',
-    authDomain: 'dormio-b5787.firebaseapp.com',
-    storageBucket: 'dormio-b5787.firebasestorage.app',
-    measurementId: 'G-RF94PK1K4P',
+    apiKey: 'AIzaSyB6RniOh5Az2kAvHTVy6hArZOYwM2em9sM',
+    appId: '1:942818846760:web:dbaed4749029593ac8ed1d',
+    messagingSenderId: '942818846760',
+    projectId: 'dormio-a123',
+    authDomain: 'dormio-a123.firebaseapp.com',
+    storageBucket: 'dormio-a123.firebasestorage.app',
+    measurementId: 'G-S1X9CF5WTX',
+  );
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyD6Not82CJjrNlOIK_MCAtS70O9Bc-s15A',
+    appId: '1:942818846760:android:0effc06cdcb6bf9fc8ed1d',
+    messagingSenderId: '942818846760',
+    projectId: 'dormio-a123',
+    storageBucket: 'dormio-a123.firebasestorage.app',
   );
 }

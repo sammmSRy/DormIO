@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "942818846760",
+    "project_id": "dormio-a123",
+    "storage_bucket": "dormio-a123.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:942818846760:android:0effc06cdcb6bf9fc8ed1d",
+        "android_client_info": {
+          "package_name": "com.dormio.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD6Not82CJjrNlOIK_MCAtS70O9Bc-s15A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:942818846760:android:3427ea1f7aeff25dc8ed1d",
+        "android_client_info": {
+          "package_name": "com.example.dormio"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD6Not82CJjrNlOIK_MCAtS70O9Bc-s15A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

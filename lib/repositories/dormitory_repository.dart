@@ -48,7 +48,7 @@ class DormitoryRepository {
     double? minPrice,
     double? maxPrice,
     String? nameQuery, // filtered on the device (Firestore has no "contains")
-    int limit = 20,
+    int limit = 100,
     DocumentSnapshot<Map<String, dynamic>>? startAfter,
   }) async {
     Query<Map<String, dynamic>> q = _col.where('isActive', isEqualTo: true);

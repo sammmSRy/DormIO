@@ -11,8 +11,7 @@ class MessageRepository {
       : _db = db ?? FirebaseFirestore.instance;
   final FirebaseFirestore _db;
 
-  CollectionReference<Map<String, dynamic>> get _col =>
-      _db.collection(FirestorePaths.conversations);
+  late final _col = _db.collection(FirestorePaths.conversations);
 
   /// conversationId('b','a') == conversationId('a','b') == 'a_b'
   static String conversationId(String uidA, String uidB) {
@@ -39,6 +38,41 @@ class MessageRepository {
     return id;
   }
 
+  /// Opens or creates the shared dorm-wide group chat (`dorm_<dormId>`).
+  Future<String> getOrCreateDormGroupChat({
+    required String dormId,
+    required List<String> memberIds,
+  }) async {
+    final participants =
+        memberIds.where((id) => id.isNotEmpty).toSet().toList()..sort();
+    if (participants.isEmpty) {
+      throw DbException('No dorm members found for group chat.');
+    }
+
+    final convId = 'dorm_$dormId';
+    final ref = _col.doc(convId);
+    final snap = await ref.get();
+
+    if (!snap.exists) {
+      await ref.set({
+        'participantIds': participants,
+        'dormId': dormId,
+        'isGroup': true,
+        'lastMessage': '',
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } else {
+      final existing = List<String>.from(snap.data()?['participantIds'] ?? []);
+      if (!participants.every(existing.contains)) {
+        await ref.update({
+          'participantIds': FieldValue.arrayUnion(participants),
+        });
+      }
+    }
+    return convId;
+  }
+
   Future<void> sendMessage({
     required String conversationId,
     required String senderId,
@@ -61,6 +95,40 @@ class MessageRepository {
       'lastMessageAt': FieldValue.serverTimestamp(),
     });
     await batch.commit();
+  }
+
+  /// Deletes a message sent by [senderId] and updates the inbox preview.
+  Future<void> deleteMessage({
+    required String conversationId,
+    required String messageId,
+    required String senderId,
+  }) async {
+    final convRef = _col.doc(conversationId);
+    final msgRef = convRef.collection(FirestorePaths.messages).doc(messageId);
+
+    final snap = await msgRef.get();
+    if (!snap.exists) return;
+    if (snap.data()?['senderId'] != senderId) {
+      throw DbException('You can only delete your own messages');
+    }
+
+    await msgRef.delete();
+
+    // Update lastMessage so the deleted text does not remain in ChatListPage.
+    final latest = await convRef
+        .collection(FirestorePaths.messages)
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .get();
+
+    if (latest.docs.isEmpty) {
+      await convRef.update({'lastMessage': ''});
+    } else {
+      final text = (latest.docs.first.data()['text'] as String?) ?? '';
+      await convRef.update({
+        'lastMessage': text.length > 120 ? text.substring(0, 120) : text,
+      });
+    }
   }
 
   Stream<List<ChatMessage>> watchMessages(String conversationId,
