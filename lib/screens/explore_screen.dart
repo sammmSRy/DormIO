@@ -759,8 +759,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: _SelectedDormSheetCard(
                 listing: selected,
                 isSaved: state.savedListingIds.contains(selected.id),
-                onToggleSave: () => _toggleSave(state, selected!.id, selected.name),
-                onViewDetails: () => _openPropertyDetails(state, selected!),
+                onToggleSave: () => _toggleSave(state, selected.id, selected.name),
+                onViewDetails: () => _openPropertyDetails(state, selected),
               ),
             ),
           ],
@@ -773,7 +773,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
       itemCount: listings.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final item = listings[index];
         return _SelectedDormSheetCard(
